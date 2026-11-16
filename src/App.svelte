@@ -10,9 +10,12 @@
   import SolveDetails from './lib/solves/SolveDetails.svelte';
   import SessionSelector from './lib/sessions/SessionSelector.svelte';
   import SessionManager from './lib/sessions/SessionManager.svelte';
+  import ScrambleManager from './lib/scramble/ScrambleManager.svelte';
+  import { EVENTS } from './core/events.js';
 
   /** @typedef {import('./storage/solves.js').SavedSolve} SavedSolve */
   /** @typedef {import('./storage/sessions.js').Session} Session*/
+  /** @typedef {import('./core/events.js').EventType} EventType*/
 
   /** @type {SavedSolve[]} */
   let solves = $state([]);
@@ -23,7 +26,10 @@
   /** @type {string | null}*/
   let activeSessionId = $state(null);
 
-  let currentScramble = $state(generateScramble());
+  let currentScramble = $state(generateScramble('333'));
+
+  /** @type {EventType} */
+  let currentEvent = $state('333');
 
   let timerState = $state('idle');
 
@@ -47,6 +53,8 @@
       const session = sessions.find(s => s.id === savedSessionId) ?? sessions[0];
 
       activeSessionId = session.id;
+      currentEvent = session.eventType;
+      genSetNewScramble();
       localStorage.setItem('activeSessionId', session.id);
 
       // Iegūst visus orādītās aktīvas sesijas licienus, ievieto tos solves masīvā
@@ -82,14 +90,15 @@
       const solve = createSolve({
         timeMs,
         startedAt,
-        scramble: currentScramble
+        scramble: currentScramble,
+        eventType: currentEvent
       });
 
       const sessionId = activeSessionId;
       const savedSolve = await saveSolve(sessionId, solve);
 
       solves.push(savedSolve);
-      currentScramble = generateScramble();
+      genSetNewScramble();
     } catch (error) {
       console.error('Failed to save solve:', error);
       storageError = 'Failed to save solve.';
@@ -169,14 +178,19 @@
   // Sesiju pārvaldības funkcijas
 
   /**
-   * Atver sesiju pēc padotā ID, iestata to kā aktīvo sesiju localstorage, mēģina iegūt sesijas licienus
+   * Atver sesiju pēc padotā ID, iestata to kā aktīvo sesiju localstorage, iestata sesijas disciplīnu kā aktīvo, mēģina iegūt sesijas licienus
    * @param {string} sessionId
    */
   async function handleSelectSession(sessionId) {
     if (sessionId === activeSessionId) return;
 
+    const session = sessions.find(s => s.id === sessionId);
+    if (!session) return;
+
     activeSessionId = sessionId;
     localStorage.setItem('activeSessionId', sessionId);
+    currentEvent = session.eventType;
+    genSetNewScramble();
 
     selectedSolve = null;
     loading = true;
@@ -227,8 +241,9 @@
     }
     // TODO: add different error for failing to switch sessions
   }
+
   /** @param {string} sessionId 
-    * @param {Partial<Pick<Session, 'name' | 'scrambleType' | 'cube'>>} changes
+    * @param {Partial<Pick<Session, 'name' | 'eventType' | 'cube'>>} changes
   */
   async function handleUpdateSession(sessionId, changes) {
     if (!sessionId) {
@@ -242,16 +257,40 @@
     );
   }
 
-  /** */
+  /**
+  * Ģenerē un iestata jaunu sajaukumu.
+  */
   function genSetNewScramble() {
-    currentScramble = generateScramble();
+    const scrambleType = EVENTS[currentEvent].scrambleType;
+    currentScramble = generateScramble(scrambleType);
   }
+
+  /**
+   * Atjaunina sesijas disciplīnu un sajaukumu.
+   * @param {EventType} eventType
+   */
+  async function handleChangeEvent(eventType) {
+    if (!activeSessionId) return;
+
+    await handleUpdateSession(activeSessionId, { eventType });
+
+    currentEvent = eventType;
+    genSetNewScramble();
+  }
+
 </script>
 
 
 <div class="app-layout">
   <header class="scramble-header">
-    <ScrambleDisplay scramble={currentScramble} newscramble={genSetNewScramble} timerState={timerState} />
+    <ScrambleManager newscramble={genSetNewScramble} 
+      timerState={timerState} 
+      currentEvent={currentEvent} 
+      onchangeevent={handleChangeEvent} 
+    />
+
+    <ScrambleDisplay scramble={currentScramble} />
+
   </header>
 
   <main>
@@ -316,16 +355,21 @@
   .side {
     align-self: stretch;
     min-height: 0;
+
     display: flex;
-    align-items: center;
-    justify-content: left;
-    padding-left: 2rem;
+    align-items: stretch;
+    justify-content: flex-start;
+
+    padding: 1rem 0 1rem 2rem;
+    margin: 1rem 0 1rem 0;
+    box-sizing: border-box;
   }
 
   .list-box {
-    width: 75%;
-    height: 70%;
+    width: 85%;
+    height: 100%;
     min-height: 0;
+
     overflow: hidden;
     display: flex;
     flex-direction: column;
@@ -334,7 +378,6 @@
     border: 1px solid white;
     border-radius: 12px;
     padding: 1rem;
-    margin: 1rem;
     box-sizing: border-box;
   }
 
@@ -346,14 +389,22 @@
   .app-layout {
     height: 100vh;
     display: grid;
-    grid-template-rows: 0 minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
   .scramble-header {
-    width: fit-content;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+
+    width: min(90%, 1000px);
+    min-width: 0;
+    box-sizing: border-box;
+
     justify-self: center;
-    align-self: start;
-    padding-top: 2rem;
+    padding-top: 1rem;
+
     position: relative;
     z-index: 1;
   }

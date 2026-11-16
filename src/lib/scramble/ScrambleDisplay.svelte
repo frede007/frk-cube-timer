@@ -1,6 +1,6 @@
 <script>
 
-  let { scramble, timerState, newscramble } = $props();
+  let { scramble } = $props();
 
   /** @param {(*)} scramble */
   function copyScramble(scramble) {
@@ -11,59 +11,53 @@
 </script>
 
 <div class="scramble">
-  <button type="button" class="btn-scr" onclick={() => copyScramble(scramble)}>
-    {scramble}
-  </button>
-  <button type="button" class="btn-gen" disabled={timerState !== 'idle' } onclick={() => newscramble()}>
-    ↻
+  <button type="button" class="btn-scr" 
+    class:compact={scramble.length > 120} 
+    class:dense={scramble.length > 280} 
+    onclick={() => copyScramble(scramble)}>
+      {scramble}
   </button>
 </div>
 
 <style>
   .scramble {
-    font-size: clamp(1.25rem, 3vw, 2rem);
-    line-height: 1.2;
-    user-select: none;
-    text-align: center;
-
-    display: flex;
-    gap: 2rem;
+    width: 100%;
+    max-height: 35vh;
+    min-width: 0;
+    box-sizing: border-box;
 
     border: 1px solid white;
     border-radius: 12px;
     padding: 1rem;
+
+    overflow-y: auto;
   }
 
   .btn-scr {
-    font-size: clamp(1.25rem, 3vw, 2rem);
-    line-height: 1.2;
-    user-select: none;
-    text-align: center;
+    display: block;
+    width: 100%;
 
-    background-color: transparent;
-    border: none;
-    margin: 0;
-    padding: 0;
-    text-align: inherit;
     font: inherit;
-    border-radius: 0;
+    font-size: clamp(1.2rem, 2.5vw, 2rem);
+    line-height: 1.3;
+
+    color: inherit;
+    background: transparent;
+    border: none;
+    padding: 0;
+
+    text-align: center;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    user-select: none;
     cursor: pointer;
-    appearance: none;
   }
 
-  .btn-gen {
-    background: #2c2c2c;
-    border: 1px solid #ccc;
-    padding: 0.25rem 0.6rem;
-    border: 1px solid #ccc;
-    border-radius: 6px;
-    cursor: pointer;
-
-    font-weight: bold;
-    font-size: 1.2rem;
+  .btn-scr.compact {
+    font-size: clamp(1rem, 1.8vw, 1.4rem);
   }
 
-  .btn-gen:disabled {
-    cursor: default;
+  .btn-scr.dense {
+    font-size: clamp(0.8rem, 1.3vw, 1.1rem);
   }
 </style>
