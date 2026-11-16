@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { formatDisplayTime } from '../../core/formatTime.js';
   import { formatDateTime } from '../../core/formatDateTime.js';
+  import { getEventName } from '../../core/events.js';
   /** @typedef {import('../../storage/solves.js').SavedSolve} SavedSolve */
 
   /** @type {HTMLDialogElement} */
@@ -109,6 +110,7 @@
 
     <p><strong>Time:</strong> {formatDisplayTime(solve)}</p>
     <p><strong>Date:</strong> {formatDateTime(solve.startedAt)}</p>
+    <p><strong>Event:</strong> {getEventName(solve.eventType)}</p>
     <label for="scramble"><strong>Scramble:</strong></label>
     <p id="scramble">{solve.scramble ?? 'Not available'}</p>
 
@@ -251,5 +253,10 @@
     justify-content: center;
     gap: 1rem;
     margin-top: 1.5rem;
+  }
+
+  #scramble {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
   }
 </style>

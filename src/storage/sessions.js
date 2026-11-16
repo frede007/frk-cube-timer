@@ -1,18 +1,22 @@
 import { db } from './db.js';
 
+/** @typedef {import('../core/events.js').EventType} EventType} */
+
 /**
  * @typedef {Object} Session
  * @property {string} id
  * @property {string} name
  * @property {number} listIndex
  * @property {number} nextSolveNumber
- * @property {string} scrambleType
+ * @property {EventType} eventType
  * @property {string | null} cube
  * @property {number} createdAt
  */
 
 /**
  * Izveido jaunu sesiju.
+ * @param {string} name
+ * @returns {Promise<Session>}
  */
 export async function createSession(name = 'Default') {
   return await db.transaction('rw', 'sessions', async () => {
@@ -20,12 +24,13 @@ export async function createSession(name = 'Default') {
 
     const nextIndex = sessions.length === 0 ? 1 : Math.max(...sessions.map(s => s.listIndex)) + 1;
 
+    /** @type {Session} */
     const session = {
       id: crypto.randomUUID(),
       name: name,
       listIndex: nextIndex,
       nextSolveNumber: 1,
-      scrambleType: '333',
+      eventType: '333',
       cube: null,
       createdAt: Date.now()
     };
@@ -54,14 +59,20 @@ export async function listSessions() {
 export async function updateSession(sessionId, changes) {
   const updates = {};
 
-  if (changes.name !== undefined || changes.name !== '') {
-    updates.name = changes.name.trim();
+  if (changes.name !== undefined) {
+    const trimmedName = changes.name.trim();
+
+    if (trimmedName === '') {
+      throw new Error('Session name cannot be empty');
+    }
+
+    updates.name = trimmedName;
   }
 
-  if (changes.scrambleType !== undefined) {
-    // TODO: validate scrambleType
+  if (changes.eventType !== undefined) {
+    // TODO: validate eventType
 
-    updates.scrambleType = changes.scrambleType;
+    updates.eventType = changes.eventType;
   }
   
   if (changes.cube !== undefined) {
