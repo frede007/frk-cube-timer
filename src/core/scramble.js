@@ -15,9 +15,9 @@
 const CUBE_CONFIGS = {
   '222': { length: 16, widths: [1], weights: [1], faces: ['U', 'R', 'F'] },
   '333': { length: 26, widths: [1], weights: [1] },
-  '444': { length: 30, widths: [1, 2], weights: [0.79, 0.21] },
-  '555': { length: 60, widths: [1, 2], weights: [0.49, 0.51] },
-  '666': { length: 80, widths: [1, 2, 3], weights: [0.42, 0.39, 0.19] },
+  '444': { length: 30, widths: [1, 2], weights: [0.80, 0.20] },
+  '555': { length: 60, widths: [1, 2], weights: [0.50, 0.50] },
+  '666': { length: 80, widths: [1, 2, 3], weights: [0.40, 0.40, 0.20] },
   '777': { length: 100, widths: [1, 2, 3], weights: [0.36, 0.31, 0.33] }
 };
 
