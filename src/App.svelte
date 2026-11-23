@@ -11,7 +11,8 @@
   import SessionSelector from './lib/sessions/SessionSelector.svelte';
   import SessionManager from './lib/sessions/SessionManager.svelte';
   import ScrambleManager from './lib/scramble/ScrambleManager.svelte';
-  import { EVENTS } from './core/events.js';
+  import { EVENTS, getEventScramble } from './core/events.js';
+  import CubeNet from './lib/scramble/CubeNet.svelte'
 
   /** @typedef {import('./storage/solves.js').SavedSolve} SavedSolve */
   /** @typedef {import('./storage/sessions.js').Session} Session*/
@@ -322,6 +323,12 @@
     <section class="center">
       <Timer onstatechange={(state) => timerState = state} onfinish={handleFinish} />
     </section>
+
+    {#if getEventScramble(currentEvent) === '333'}
+      <aside class="cube-side">
+        <CubeNet scramble={currentScramble} />
+      </aside>
+    {/if}
   </main>
 </div>
 
@@ -437,6 +444,12 @@
 
   .manage-btn:hover {
     background-color: #8f8f8f;
+  }
+
+  .cube-side {
+    min-width: 0;
+    padding-left: 1rem;
+    box-sizing: border-box;
   }
 </style>
  

@@ -35,3 +35,11 @@ export const EVENTS = {
 export function getEventName(eventId) {
   return EVENTS[eventId].name;
 }
+
+/**
+ * 
+ * @param {EventType} eventId 
+ */
+export function getEventScramble(eventId) {
+  return EVENTS[eventId].scrambleType;
+}
