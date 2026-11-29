@@ -114,6 +114,23 @@ export async function deleteSession(sessionId) {
   });
 }
 
+/**
+ * Dzēš visus norādītās sesijas licienus.
+ * @param {string} sessionId
+ * @returns {Promise<void>}
+ */
+export async function clearSessionSolves(sessionId) {
+  await db.transaction('rw', 'sessions', 'solves', async () => {
+    const session = await db.table('sessions').get(sessionId);
+
+    if (!session) {
+      throw new Error('Session not found');
+    }
+    
+    await db.table('solves').where('sessionId').equals(sessionId).delete();
+  });
+}
+
 
 
 // TODO: add reorder session function, working on listIndex property

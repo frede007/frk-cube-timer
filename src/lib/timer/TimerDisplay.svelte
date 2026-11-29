@@ -3,7 +3,7 @@
   let { text, state } = $props();
 </script>
 
-<div class="time" class:holding={state === 'holding'} class:ready={state === 'ready'}>
+<div class="time" class:holding={state === 'holding' || state === 'inspectionHolding'} class:ready={state === 'ready' || state === 'inspectionReady'}>
   {text}
 </div>
 

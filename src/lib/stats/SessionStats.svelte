@@ -134,20 +134,20 @@
   }
 
   .overall-stats th:nth-child(1) {
-    width: 37%;
+    width: 33%;
   }
 
   .overall-stats th:nth-child(2) {
-    width: 40%;
+    width: 38%;
   }
 
   .overall-stats th:nth-child(3) {
-    width: 23%;
+    width: 29%;
   }
 
   .simple-stats {
     display: grid;
-    grid-template-columns: 37% 40% 23%;
+    grid-template-columns: 33% 38% 29%;
     padding: 0.5rem;
     border-bottom: 1px solid #ccc;
     font-variant-numeric: tabular-nums;

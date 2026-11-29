@@ -1,3 +1,5 @@
+import { calcPenalty } from './solve.js'
+
 // Rāda 12.34 zem minūtes un 1:02.34 virs tās.
 // Apgriež, nevis noapaļo, pēc WCA noteikumiem.
 /**
@@ -15,6 +17,25 @@ export function formatTime(ms) {
     return `${minutes}:${String(seconds).padStart(2, '0')}.${cs}`;
   }
   return `${seconds}.${cs}`;
+}
+
+/**
+ * Formatē inspekcijas laiku attēlošanai.
+ * @param {number} elapsedMs
+ * @returns {string}
+ */
+export function formatInspectionTime(elapsedMs) {
+  const penalty = calcPenalty(elapsedMs);
+
+  if (penalty === 'DNF') {
+    return 'DNF';
+  }
+
+  if (penalty === '+2') {
+    return '+2';
+  }
+
+  return String(Math.floor(elapsedMs / 1000));
 }
 
 /**
