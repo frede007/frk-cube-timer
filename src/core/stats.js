@@ -17,8 +17,13 @@ import { formatTime, truncTo100 } from './formatTime.js';
     { id: 'mo3', label: 'Mo3', kind: 'mean', count: 3 },
     { id: 'ao5', label: 'Ao5', kind: 'average', count: 5 },
     { id: 'ao12', label: 'Ao12', kind: 'average', count: 12 },
+    { id: 'ao25', label: 'Ao25', kind: 'average', count: 25 },
     { id: 'ao50', label: 'Ao50', kind: 'average', count: 50 },
-    { id: 'ao100', label: 'Ao100', kind: 'average', count: 100 }
+    { id: 'ao100', label: 'Ao100', kind: 'average', count: 100 },
+    { id: 'ao200', label: 'Ao200', kind: 'average', count: 200 },
+    { id: 'ao500', label: 'Ao500', kind: 'average', count: 500 },
+    { id: 'ao1000', label: 'Ao1000', kind: 'average', count: 1000 },
+    { id: 'ao10000', label: 'Ao10000', kind: 'average', count: 10000 }
   ];
 
 /**

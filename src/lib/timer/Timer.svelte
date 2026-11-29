@@ -10,13 +10,20 @@
    * @type {{
    *  onfinish?: (result: TimerResult) => void,
    *  onstatechange?: (state: TimerState) => void,
-   *  hidetime?: boolean
+   *  hidetime: boolean,
+   *  holdenabled: boolean,
+   *  holdms: number,
+   *  inspectionenabled: boolean
    *  }}
    */
 
-  let { onfinish, onstatechange, hidetime } = $props();
+  let { onfinish, onstatechange, hidetime, holdenabled, holdms, inspectionenabled } = $props();
 
-  const timer = createTimer({ onStopped: (result) => onfinish?.(result) });
+  const timer = createTimer({
+    getHoldMs: () => holdenabled ? holdms : 0,
+    getInspectionState: () => inspectionenabled,
+    onStopped: (result) => onfinish?.(result)
+  });
 
   const isInspecting = $derived(
     timer.state === 'inspecting' ||
@@ -24,6 +31,7 @@
     timer.state === 'inspectionReady'
   );
 
+  // Taimera attēlošanas implementācija, attēlo laiku, vai vārdu "Solving", ja laiks paslēpts
   function display() {
     if (isInspecting) {
       return formatInspectionTime(timer.inspectionElapsedMs)
