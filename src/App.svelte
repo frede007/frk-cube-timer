@@ -123,7 +123,8 @@
         startedAt,
         scramble: currentScramble,
         eventType: currentEvent,
-        inspectionPenalty
+        inspectionPenalty,
+        cubeId: activeSession?.cubeId ?? null
       });
 
       const savedSolve = await saveSolve(sessionId, solve);
@@ -275,7 +276,7 @@
   }
 
   /** @param {string} sessionId 
-    * @param {Partial<Pick<Session, 'name' | 'eventType' | 'cube'>>} changes
+    * @param {Partial<Pick<Session, 'name' | 'eventType' | 'cubeId'>>} changes
   */
   async function handleUpdateSession(sessionId, changes) {
     if (!sessionId) {
@@ -340,6 +341,9 @@
       resettingSession = false;
     }
   }
+
+  // Aktīvās sesijas objekts
+  const activeSession = $derived(sessions.find(session => session.id === activeSessionId));
 </script>
 
 

@@ -43,3 +43,23 @@ export function getEventName(eventId) {
 export function getEventScramble(eventId) {
   return EVENTS[eventId].scrambleType;
 }
+
+/**
+ * Pārbauda, vai kuba veids tiek atbalstīts.
+ * @param {string} cubeType
+ * @returns {boolean}
+ */
+export function isValidCubeType(cubeType) {
+  return Object.values(EVENTS).some(
+    event => event.scrambleType === cubeType
+  );
+}
+
+/**
+ * Pārbauda, vai disciplīna tiek atbalstīta.
+ * @param {string} eventType
+ * @returns {boolean}
+ */
+export function isValidEventType(eventType) {
+  return Object.hasOwn(EVENTS, eventType);
+}

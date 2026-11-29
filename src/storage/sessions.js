@@ -1,6 +1,7 @@
 import { db } from './db.js';
+import { isValidEventType, getEventScramble } from '../core/events.js';
 
-/** @typedef {import('../core/events.js').EventType} EventType} */
+/** @typedef {import('../core/events.js').EventType} EventType */
 
 /**
  * @typedef {Object} Session
@@ -9,8 +10,12 @@ import { db } from './db.js';
  * @property {number} listIndex
  * @property {number} nextSolveNumber
  * @property {EventType} eventType
- * @property {string | null} cube
+ * @property {string | null} cubeId
  * @property {number} createdAt
+ */
+
+/**
+ * @typedef {Partial<Pick<Session, 'name' | 'eventType' | 'cubeId'>>} SessionChanges
  */
 
 /**
@@ -24,14 +29,20 @@ export async function createSession(name = 'Default') {
 
     const nextIndex = sessions.length === 0 ? 1 : Math.max(...sessions.map(s => s.listIndex)) + 1;
 
+    const trimmedName = name.trim();
+
+    if (trimmedName === '') {
+      throw new Error('Session name cannot be empty.');
+    }
+
     /** @type {Session} */
     const session = {
       id: crypto.randomUUID(),
-      name: name,
+      name: trimmedName,
       listIndex: nextIndex,
       nextSolveNumber: 1,
       eventType: '333',
-      cube: null,
+      cubeId: null,
       createdAt: Date.now()
     };
 
@@ -43,6 +54,7 @@ export async function createSession(name = 'Default') {
 
 /**
  * Iegūst visas sesijas.
+ * @returns {Promise<Session[]>}
  */
 export async function listSessions() {
   const sessions = await db.table('sessions').toArray();
@@ -52,43 +64,74 @@ export async function listSessions() {
 
 /**
  * Atjaunina sesijas datus.
- * @param {string} sessionId 
- * @param {*} changes // TODO: add precise types for changes object
+ * @param {string} sessionId
+ * @param {SessionChanges} changes
  * @returns {Promise<void>}
  */
 export async function updateSession(sessionId, changes) {
-  const updates = {};
+  return await db.transaction('rw', 'sessions', 'cubes', async () => {
+    const session = await db.table('sessions').get(sessionId);
 
-  if (changes.name !== undefined) {
-    const trimmedName = changes.name.trim();
-
-    if (trimmedName === '') {
-      throw new Error('Session name cannot be empty');
+    if (!session) {
+      throw new Error('Session not found.');
     }
 
-    updates.name = trimmedName;
-  }
+    /** @type {SessionChanges} */
+    const updates = {};
 
-  if (changes.eventType !== undefined) {
-    // TODO: validate eventType
+    // Sesijas nosaukuma validācija
+    if (changes.name !== undefined) {
+      const trimmedName = changes.name.trim();
 
-    updates.eventType = changes.eventType;
-  }
-  
-  if (changes.cube !== undefined) {
-    // TODO: validate cube
+      if (trimmedName === '') {
+        throw new Error('Session name cannot be empty.');
+      }
 
-    updates.cube = changes.cube;
-  }
+      updates.name = trimmedName;
+    }
 
-  if (Object.keys(updates).length === 0) return;
+    // Disciplīnas validācija
+    if (changes.eventType !== undefined) {
+      if (!isValidEventType(changes.eventType)) {
+        throw new Error('Invalid event type.');
+      }
 
-  // Beigās atgriež cik ieraksti tika atjaunināti.
-  const updated = await db.table('sessions').update(sessionId, updates);
+      updates.eventType = changes.eventType;
+    }
 
-  if (updated === 0) {
-    throw new Error('Session not found');
-  }
+    if (changes.cubeId !== undefined) {
+      updates.cubeId = changes.cubeId;
+    }
+
+    if (Object.keys(updates).length === 0) return;
+
+    // Apvieno esošos sesijas datus ar izmaiņām.
+    const updatedSession = {
+      ...session,
+      ...updates
+    };
+
+    // Kuba validācija, ja tiek mainīts kubs vai disciplīna.
+    if (changes.cubeId !== undefined || changes.eventType !== undefined) {
+      if (updatedSession.cube != null) {
+        const cube = await db.table('cubes').get(updatedSession.cube);
+
+        if (!cube) {
+          throw new Error('Cube not found.');
+        }
+
+        if (cube.archived) {
+          throw new Error('Cannot assign an archived cube to a session.');
+        }
+
+        if (cube.cubeType !== getEventScramble(updatedSession.eventType)) {
+          throw new Error('Cube is not compatible with the session event.');
+        }
+      }
+    }
+
+    await db.table('sessions').update(sessionId, updates);
+  });
 }
 
 
@@ -128,6 +171,9 @@ export async function clearSessionSolves(sessionId) {
     }
     
     await db.table('solves').where('sessionId').equals(sessionId).delete();
+
+    // Atiestata sesijas licienu numerāciju.
+    await db.table('sessions').update(sessionId, { nextSolveNumber: 1 });
   });
 }
 

@@ -11,6 +11,7 @@
  * @property {string} comment
  * @property {Penalty} inspectionPenalty
  * @property {Penalty} solvePenalty
+ * @property {string | null} cubeId
  */
 
 /**
@@ -22,11 +23,12 @@
  * @param {string} [props.comment]
  * @param {Penalty} [props.inspectionPenalty]
  * @param {Penalty} [props.solvePenalty]
+ * @param {string | null} [props.cubeId]
  * @returns {Solve}
  */
 
-export function createSolve({ startedAt, timeMs, scramble, eventType, comment = '', inspectionPenalty = 'OK', solvePenalty = 'OK' }) {
-    return { startedAt , timeMs , scramble, eventType, comment , inspectionPenalty , solvePenalty };
+export function createSolve({ startedAt, timeMs, scramble, eventType, comment = '', inspectionPenalty = 'OK', solvePenalty = 'OK', cubeId = null }) {
+    return { startedAt , timeMs , scramble, eventType, comment , inspectionPenalty , solvePenalty, cubeId };
 }
 
 /**
