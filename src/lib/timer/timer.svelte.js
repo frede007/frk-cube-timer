@@ -58,7 +58,13 @@ export function createTimer({ getHoldMs = () => DEFAULT_HOLD_MS, getInspectionSt
 
       frameId = requestAnimationFrame(tick);
     } else if (newState === 'holding' || newState === 'inspectionHolding') {
-      holdTimer = setTimeout(() => send('holdElapsed'), getHoldMs());
+      const holdMs = getHoldMs();
+
+      if (holdMs === 0) {
+        send('holdElapsed');
+      } else {
+        holdTimer = setTimeout(() => send('holdElapsed'), holdMs);
+      }
     } else if (newState === 'ready' || newState === 'inspectionReady') {
       elapsedMs = 0;
     } else if (newState === 'running') {

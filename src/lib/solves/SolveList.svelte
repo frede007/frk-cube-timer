@@ -3,11 +3,13 @@
   import SessionsStats from '../stats/SessionStats.svelte';
   import { calcMean, calcAverage, calcCurrentAverage } from '../../core/stats.js';
   /** @typedef {import('../../storage/solves.js').SavedSolve} SavedSolve */
+  /** @typedef {import('../../core/settings.js').Settings} Settings*/
 
   /** @type {{ solves: SavedSolve[],
-               onselect?: (solve: SavedSolve) => void
+               onselect?: (solve: SavedSolve) => void,
+               settings: Settings
             }} */
-  let { solves, onselect } = $props();
+  let { solves, onselect, settings } = $props();
 
 
   /** 
@@ -23,7 +25,7 @@
 </script>
 
 <div class="panel">
-  <SessionsStats {solves} onselect={onselect} />
+  <SessionsStats {solves} onselect={onselect} enabledStats={settings.enabledStats} />
   <div class="rows">
     <!-- Saraksts ar visiem salikšanas rezultātiem. -->
     <table class="solve-list">

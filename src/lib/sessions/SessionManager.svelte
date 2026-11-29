@@ -281,6 +281,11 @@
     border-color: #ff4d4d;
   }
 
+  .close-btn {
+    align-self: center;
+    margin-top: 1rem;
+  }
+
   .close-btn:hover {
     background-color: #8f8f8f;
     border-color: none;

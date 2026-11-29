@@ -15,11 +15,14 @@
   import CubeNet from './lib/scramble/CubeNet.svelte'
   import ManualTimerInput from './lib/timer/ManualTimerInput.svelte';
   import { clearSessionSolves } from './storage/sessions.js';
+  import { loadSettings, saveSettings } from './storage/settings.js';
+  import SettingsModal from './lib/settings/SettingsModal.svelte';
 
   /** @typedef {import('./storage/solves.js').SavedSolve} SavedSolve */
   /** @typedef {import('./storage/sessions.js').Session} Session*/
   /** @typedef {import('./core/events.js').EventType} EventType*/
   /** @typedef {import('./core/solve.js').Penalty} Penalty*/
+  /** @typedef {import('./core/settings.js').Settings} Settings */
 
   /** @type {SavedSolve[]} */
   let solves = $state([]);
@@ -41,8 +44,10 @@
   let storageError = $state('');
 
   // Settings
-  let hideTime = false;
-  let manualTimeEntry = true;
+  let settings = $state(loadSettings());
+
+  let settingsOpen = $state(false);
+
 
   // Sākotnējā datu ielādes funkcija, kad lietotājs atver taimeri
   async function loadInitialData() {
@@ -81,6 +86,22 @@
 
   // $inspect(solves);
   $inspect(sessions);
+
+
+  // Iestatījumu funkcijas
+
+  /**
+   * Saglabā un nomaina jaunos iestatījumus.
+   * @param {Settings} newSettings
+   */
+  function handleSettingsSave(newSettings) {
+    saveSettings(newSettings);
+    settings = newSettings;
+  }
+
+  function handleCloseSettings() {
+    settingsOpen = false;
+  }
 
 
   // Licienu pārvaldības funkcijas
@@ -323,6 +344,31 @@
 
 
 <div class="app-layout">
+  <button
+    class="settings-btn"
+    onclick={() => settingsOpen = true}
+    aria-label="Settings"
+    title="Settings"
+    disabled={timerState !== 'idle'}
+  >
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 2v3m0 14v3M2 12h3m14 0h3
+        M4.93 4.93l2.12 2.12m9.9 9.9 2.12 2.12
+        M4.93 19.07l2.12-2.12m9.9-9.9 2.12-2.12" />
+      <circle cx="12" cy="12" r="7" />
+    </svg>
+  </button>
+
+
   <header class="scramble-header">
     <ScrambleManager newscramble={genSetNewScramble} 
       timerState={timerState} 
@@ -374,17 +420,22 @@
               </svg>
             </button>
           </div>
-          <SolveList {solves} onselect={handleSelectSolve} />
+          <SolveList {solves} onselect={handleSelectSolve} settings={settings} />
         {/if}
       </div>
     </aside>
 
     <section class="center">
-    {#if manualTimeEntry}
+    {#if settings.manualTimerEntry}
       <ManualTimerInput onfinish={handleFinish} />
     {:else}
       <div class='timer'>
-        <Timer onstatechange={(state) => timerState = state} onfinish={handleFinish} hidetime={hideTime} />
+        <Timer onstatechange={(state) => timerState = state} 
+               onfinish={handleFinish} 
+               hidetime={settings.hideTime}
+               holdenabled={settings.holdEnabled}
+               holdms={settings.holdMs}
+               inspectionenabled={settings.inspectionEnabled}/>
       </div>
     {/if}
     </section>
@@ -405,6 +456,7 @@
     onupdate={handleUpdateSolve} 
   />
 {/if}
+
 {#if sessionManagerOpen}
   <SessionManager
     {sessions}
@@ -413,6 +465,14 @@
     onclose={closeSessionManager}
     onupdate={handleUpdateSession}
     ondelete={handleDeleteSession}
+  />
+{/if}
+
+{#if settingsOpen}
+  <SettingsModal
+    {settings}
+    onsave={handleSettingsSave}
+    onclose={handleCloseSettings}
   />
 {/if}
  
@@ -544,6 +604,43 @@
 
   .timer {
     margin: 1rem 2rem 1rem 3rem;
+  }
+
+  .settings-btn {
+    position: fixed;
+    top: 1rem;
+    left: 1.5rem;
+    z-index: 10;
+
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border: 1px solid currentColor;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+
+    transition: background-color 0.15s;
+  }
+
+  .settings-btn:hover {
+    background-color: rgba(128, 128, 128, 0.15);
+  }
+
+  .settings-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .settings-btn svg {
+    width: 1.5rem;
+    height: 1.5rem;
   }
 </style>
  

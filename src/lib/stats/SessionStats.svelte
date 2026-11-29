@@ -7,8 +7,9 @@
   /** @typedef {import('../../core/stats.js').StatDefinition} StatDefinition*/
  
   /** @type {{ solves: SavedSolve[],
-               onselect?: (solve: SavedSolve) => void }} */
-  let { solves, onselect } = $props();
+               onselect?: (solve: SavedSolve) => void,
+               enabledStats: string[] }} */
+  let { solves, onselect, enabledStats } = $props();
  
   const best = $derived(bestSolve(solves));
   const bestTime = $derived(best === null ? null : fullSolveTime(best));
@@ -38,6 +39,8 @@
 
   /** @param {StatDefinition} stat */
   function bestStat(stat) {
+    if (solves.length < stat.count) return null;
+
     if (stat.kind === 'single') {
       const best = bestSolve(solves);
       return best === null ? null : fullSolveTime(best);
@@ -50,14 +53,17 @@
     return calcBestAverage(solves, stat.count);
   }
 
+  // Izfiltrē ieslēgtos vidējos laikus no statistikas definīciju saraksta
   const statRows = $derived(
-    STAT_DEFINITIONS.map((stat) => ({
-      ...stat,
-      available: solves.length >= stat.count,
-      current: currentStat(stat),
-      best: bestStat(stat)
-    }))
-  ); // TODO: add mapping to settings selection of stat definitions
+    STAT_DEFINITIONS
+      .filter(stat => enabledStats.includes(stat.id))
+      .map(stat => ({
+        ...stat,
+        available: solves.length >= stat.count,
+        current: currentStat(stat),
+        best: bestStat(stat)
+      }))
+  );
 
 </script>
 

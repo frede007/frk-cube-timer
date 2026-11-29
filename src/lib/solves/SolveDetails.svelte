@@ -114,6 +114,7 @@
     <label for="scramble"><strong>Scramble:</strong></label>
     <p id="scramble">{solve.scramble ?? 'Not available'}</p>
 
+    <!-- Komentāra daļa -->
     <label for="comment"><strong>Comment:</strong></label>
     <!-- Bez stopPropagation atstarpes taustiņš nestrādā komentāra ievadē -->
     <textarea
@@ -207,9 +208,6 @@
     border: 1px solid #ccc;
     border-radius: 4px;
     cursor: pointer;
-  }
-
-  .close-btn {
     width: 20%;
   }
 
