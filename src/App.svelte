@@ -13,10 +13,13 @@
   import ScrambleManager from './lib/scramble/ScrambleManager.svelte';
   import { EVENTS, getEventScramble } from './core/events.js';
   import CubeNet from './lib/scramble/CubeNet.svelte'
+  import ManualTimerInput from './lib/timer/ManualTimerInput.svelte';
+  import { clearSessionSolves } from './storage/sessions.js';
 
   /** @typedef {import('./storage/solves.js').SavedSolve} SavedSolve */
   /** @typedef {import('./storage/sessions.js').Session} Session*/
   /** @typedef {import('./core/events.js').EventType} EventType*/
+  /** @typedef {import('./core/solve.js').Penalty} Penalty*/
 
   /** @type {SavedSolve[]} */
   let solves = $state([]);
@@ -36,6 +39,10 @@
 
   let loading = $state(true);
   let storageError = $state('');
+
+  // Settings
+  let hideTime = false;
+  let manualTimeEntry = true;
 
   // Sākotnējā datu ielādes funkcija, kad lietotājs atver taimeri
   async function loadInitialData() {
@@ -80,11 +87,13 @@
  
   // Taimera dati (Salikšanas laika dati) tiek padoti liciena saglabāšanas funkcijai.
   /**
-  * @param {{ timeMs: number, startedAt?: number }} result
+  * @param {{ timeMs: number, startedAt?: number, inspectionPenalty?: Penalty }} result
   */
-  async function handleFinish({ timeMs, startedAt = Date.now() }) {
-    if (!activeSessionId || loading || storageError) {
-      return;
+  async function handleFinish({ timeMs, startedAt = Date.now(), inspectionPenalty = 'OK' }) {
+    const sessionId = activeSessionId;
+
+    if (!sessionId || loading || storageError) {
+      throw new Error('Cannot save solve right now.');
     }
 
     try {
@@ -92,10 +101,10 @@
         timeMs,
         startedAt,
         scramble: currentScramble,
-        eventType: currentEvent
+        eventType: currentEvent,
+        inspectionPenalty
       });
 
-      const sessionId = activeSessionId;
       const savedSolve = await saveSolve(sessionId, solve);
 
       solves.push(savedSolve);
@@ -103,6 +112,7 @@
     } catch (error) {
       console.error('Failed to save solve:', error);
       storageError = 'Failed to save solve.';
+      throw error;
     }
   }
 
@@ -279,6 +289,36 @@
     genSetNewScramble();
   }
 
+  let resettingSession = $state(false);
+
+  /**
+   * Pēc apstiprinājuma dzēš visus aktīvās sesijas licienus.
+   */
+  async function resetCurrentSession() {
+    if (!activeSessionId || loading || resettingSession) return;
+
+    const confirmed = window.confirm(
+      'Confirm session reset?'
+    );
+
+    if (!confirmed) return;
+
+    const sessionId = activeSessionId;
+    resettingSession = true;
+
+    try {
+      await clearSessionSolves(sessionId);
+
+      if (activeSessionId === sessionId) {
+        solves = [];
+      }
+    } catch (error) {
+      console.error('Failed to reset session:', error);
+      window.alert('Failed to delete all solves for the session.');
+    } finally {
+      resettingSession = false;
+    }
+  }
 </script>
 
 
@@ -287,7 +327,7 @@
     <ScrambleManager newscramble={genSetNewScramble} 
       timerState={timerState} 
       currentEvent={currentEvent} 
-      onchangeevent={handleChangeEvent} 
+      onchangeevent={handleChangeEvent}
     />
 
     <ScrambleDisplay scramble={currentScramble} />
@@ -314,6 +354,25 @@
             <button class="btn manage-btn" onclick={openSessionManager}>
               Manage
             </button>
+            <button
+              type="button"
+              class="reset-button"
+              onclick={resetCurrentSession}
+              disabled={resettingSession}
+              title="Reset session"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              >
+                <path d="M18 6 6 18 M6 6 18 18" />
+              </svg>
+            </button>
           </div>
           <SolveList {solves} onselect={handleSelectSolve} />
         {/if}
@@ -321,7 +380,13 @@
     </aside>
 
     <section class="center">
-      <Timer onstatechange={(state) => timerState = state} onfinish={handleFinish} />
+    {#if manualTimeEntry}
+      <ManualTimerInput onfinish={handleFinish} />
+    {:else}
+      <div class='timer'>
+        <Timer onstatechange={(state) => timerState = state} onfinish={handleFinish} hidetime={hideTime} />
+      </div>
+    {/if}
     </section>
 
     {#if getEventScramble(currentEvent) === '333'}
@@ -355,7 +420,7 @@
   main {
     min-height: 0;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); /* 3 kolonnas: kreisā, centrālā, labā */
+    grid-template-columns: minmax(0, 1fr) fit-content(36%) minmax(0, 1fr); /* 3 kolonnas: kreisā, centrālā, labā */
     align-items: center;
   }
 
@@ -367,13 +432,12 @@
     align-items: stretch;
     justify-content: flex-start;
 
-    padding: 1rem 0 1rem 2rem;
-    margin: 1rem 0 1rem 0;
+    margin: 1rem 2rem 1rem 1.5rem;
     box-sizing: border-box;
   }
 
   .list-box {
-    width: 85%;
+    width: 100%;
     height: 100%;
     min-height: 0;
 
@@ -405,7 +469,7 @@
     align-items: center;
     gap: 0.75rem;
 
-    width: min(90%, 1000px);
+    width: min(90%, 1150px);
     min-width: 0;
     box-sizing: border-box;
 
@@ -446,10 +510,40 @@
     background-color: #8f8f8f;
   }
 
+  .reset-button {
+    width: 2.25rem;
+    height: 2.25rem;
+    flex-shrink: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 0;
+    border: 1px solid currentColor;
+    border-radius: 0.375rem;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  .reset-button:hover:not(:disabled) {
+    color: #dc2626;
+  }
+
+  .reset-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
   .cube-side {
     min-width: 0;
     padding-left: 1rem;
     box-sizing: border-box;
+  }
+
+  .timer {
+    margin: 1rem 2rem 1rem 3rem;
   }
 </style>
  

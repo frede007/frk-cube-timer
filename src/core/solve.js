@@ -47,3 +47,18 @@ export function fullSolveTime(solve) {
   return total;
 }
 
+/**
+ * Atgriež soda veidu, kas jāpiešķir par padoto inspekcijas laiku milisekundēs.
+ * @param {number} time
+ * @returns {Penalty}
+ */
+export function calcPenalty(time) {
+  if (time <= 15000) {
+    return 'OK';
+  } else if (time <= 17000) {
+    return '+2';
+  } else {
+    return 'DNF';
+  }
+}
+
