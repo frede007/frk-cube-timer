@@ -114,7 +114,7 @@ export async function archiveManufacturer(manufacturerId) {
 
     // Noņem ražotāja kubu atlasi visās sesijās.
     if (cubeIds.length > 0) {
-      await db.table('sessions').where('cube').anyOf(cubeIds).modify({ cube: null });
+      await db.table('sessions').where('cubeId').anyOf(cubeIds).modify({ cubeId: null });
     }
 
     // Arhivē visus ražotāja kubus.

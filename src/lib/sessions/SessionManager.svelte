@@ -110,7 +110,7 @@
   <div class="manager">
     <h2 tabindex="-1" autofocus>Manage sessions</h2>
 
-    <!-- Create session form -->
+    <!-- Sesijas izveides veidne -->
     <form onsubmit={(event) => {
         event.preventDefault();
         handleCreate();

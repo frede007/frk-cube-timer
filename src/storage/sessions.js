@@ -27,6 +27,7 @@ export async function createSession(name = 'Default') {
   return await db.transaction('rw', 'sessions', async () => {
     const sessions = await listSessions();
 
+    // Aprēķina nākamo sesijas indeksu
     const nextIndex = sessions.length === 0 ? 1 : Math.max(...sessions.map(s => s.listIndex)) + 1;
 
     const trimmedName = name.trim();
@@ -176,7 +177,3 @@ export async function clearSessionSolves(sessionId) {
     await db.table('sessions').update(sessionId, { nextSolveNumber: 1 });
   });
 }
-
-
-
-// TODO: add reorder session function, working on listIndex property

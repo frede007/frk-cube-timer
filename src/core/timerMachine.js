@@ -1,5 +1,5 @@
 // Taimera stāvokļu automāts (TMR-01, TMR-02).
-// Stāvokļi: idle, holding, ready, running, stopped
+// Stāvokļi: idle, holding, ready, running, stopped, inspecting, inspectionHolding, inspectionReady
 // Notikumi: down, up, holdElapsed, cancel
 
 /** @typedef {'idle' | 'holding' | 'ready' | 'running' | 'stopped' | 'inspecting' | 'inspectionHolding' | 'inspectionReady' } TimerState */

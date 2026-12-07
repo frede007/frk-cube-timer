@@ -17,12 +17,18 @@
   import { clearSessionSolves } from './storage/sessions.js';
   import { loadSettings, saveSettings } from './storage/settings.js';
   import SettingsModal from './lib/settings/SettingsModal.svelte';
+  import CubeManagementModal from './lib/cubes/CubeManagementModal.svelte';
+  import { listManufacturers, createOrRestoreManufacturer, updateManufacturer, archiveManufacturer } from './storage/manufacturers.js';
+  import { listCubes, createCube, updateCube, archiveCube } from './storage/cubes.js';
 
   /** @typedef {import('./storage/solves.js').SavedSolve} SavedSolve */
   /** @typedef {import('./storage/sessions.js').Session} Session*/
   /** @typedef {import('./core/events.js').EventType} EventType*/
   /** @typedef {import('./core/solve.js').Penalty} Penalty*/
   /** @typedef {import('./core/settings.js').Settings} Settings */
+  /** @typedef {import('./storage/manufacturers.js').Manufacturer} Manufacturer */
+  /** @typedef {import('./storage/cubes.js').NamedCube} NamedCube */
+  /** @typedef {import('./storage/cubes.js').Cube} Cube */
 
   /** @type {SavedSolve[]} */
   let solves = $state([]);
@@ -52,6 +58,8 @@
   // Sākotnējā datu ielādes funkcija, kad lietotājs atver taimeri
   async function loadInitialData() {
     try {
+      
+
       sessions = await listSessions();
 
       // Ja nav neviena sesija, izveido noklusējuma sesiju
@@ -72,6 +80,9 @@
 
       // Iegūst visus orādītās aktīvas sesijas licienus, ievieto tos solves masīvā
       solves = await listSolves(activeSessionId);
+
+      // Ielādē ražotāju un kubu datus
+      await refreshCubeData();
     } catch (error) {
       console.error('Failed to load data:', error);
       storageError = 'Failed to load saved data.';
@@ -294,7 +305,7 @@
   * Ģenerē un iestata jaunu sajaukumu.
   */
   function genSetNewScramble() {
-    const scrambleType = EVENTS[currentEvent].scrambleType;
+    const scrambleType = getEventScramble(currentEvent);
     currentScramble = generateScramble(scrambleType);
   }
 
@@ -303,12 +314,24 @@
    * @param {EventType} eventType
    */
   async function handleChangeEvent(eventType) {
-    if (!activeSessionId) return;
+    if (!activeSessionId || !activeSession) return;
 
-    await handleUpdateSession(activeSessionId, { eventType });
+    // Iegūst sesijai pievienotā kuba ID
+    let cubeId = activeSession.cubeId;
+
+    // Iegūst kubu no ID
+    const cube = cubes.find(c => c.id === cubeId);
+
+    // Noņem kuba atlasi, ja tas nav saderīgs ar jauno disciplīnu.
+    if (!cube || cube.cubeType !== getEventScramble(eventType)) {
+      cubeId = null;
+    }
+
+    await handleUpdateSession(activeSessionId, { eventType, cubeId });
 
     currentEvent = eventType;
     genSetNewScramble();
+    sessions = await listSessions();
   }
 
   let resettingSession = $state(false);
@@ -344,14 +367,112 @@
 
   // Aktīvās sesijas objekts
   const activeSession = $derived(sessions.find(session => session.id === activeSessionId));
+
+  // Sesijas aktīva kuba id
+  const currentCubeId = $derived(activeSession?.cubeId ?? null);
+
+  // Ražotāju un kubu pārvaldības funkcijas
+  /** @type {Manufacturer[]} */
+  let manufacturers = $state([]);
+
+  /** @type {NamedCube[]} */
+  let allCubes = $state([]);
+  const cubes = $derived(allCubes.filter(cube => !cube.archived));
+
+  let showCubeManagement = $state(false);
+
+  /**
+   * Atjaunina ražotāju un kubu sarakstus.
+   * @returns {Promise<void>}
+   */
+  async function refreshCubeData() {
+    const [loadedManufacturers, loadedCubes] = await Promise.all([
+      listManufacturers(),
+      listCubes(true)
+    ]);
+
+    manufacturers = loadedManufacturers;
+    allCubes = loadedCubes;
+  }
+
+  /**
+   * Atjaunina datus pēc ražotāju vai kubu izmaiņām.
+   * @returns {Promise<void>}
+   */
+  async function refreshManagementData() {
+    const [loadedManufacturers, loadedCubes, loadedSessions] = await Promise.all([
+      listManufacturers(),
+      listCubes(true),
+      listSessions()
+    ]);
+
+    manufacturers = loadedManufacturers;
+    allCubes = loadedCubes;
+    sessions = loadedSessions;
+  }
+
+  const compatibleCubes = $derived(
+    activeSession
+      ? cubes.filter(cube => cube.cubeType === getEventScramble(activeSession.eventType))
+      : []
+  );
+
+  /**
+   * Pievieno jaunu ražotāju vai atjauno arhivētu ražotāju.
+   * @param {string} name
+   * @returns {Promise<Manufacturer>}
+   */
+  async function handleCreateManufacturer(name) {
+    return await createOrRestoreManufacturer(name);
+  }
+
+  /**
+   * Pievieno jaunu kubu.
+   * @param {Omit<Cube, 'id' | 'archived'>} cubeProps
+   * @returns {Promise<Cube>}
+   */
+  async function handleCreateCube(cubeProps) {
+    return await createCube(cubeProps);
+  }
+
+  /**
+   * Arhivē kubu un noņem tā atlasi sesijās.
+   * @param {string} cubeId
+   * @returns {Promise<void>}
+   */
+  async function handleArchiveCube(cubeId) {
+    await archiveCube(cubeId);
+  }
+
+  /**
+   * Arhivē ražotāju un visus tā kubus.
+   * @param {string} manufacturerId
+   * @returns {Promise<void>}
+   */
+  async function handleArchiveManufacturer(manufacturerId) {
+    await archiveManufacturer(manufacturerId);
+  }
+
+
+  /**
+   * Atjaunina sesijas kubu.
+   * @param {string} cubeId
+   */
+  async function handleChangeCube(cubeId) {
+    if (!activeSessionId) return;
+
+    await handleUpdateSession(activeSessionId, { cubeId });
+
+    sessions = await listSessions();
+  }
+
 </script>
 
 
 <div class="app-layout">
   <button
-    class="settings-btn"
+    class="header-btn settings-btn"
     onclick={() => settingsOpen = true}
-    aria-label="Settings"
     title="Settings"
     disabled={timerState !== 'idle'}
   >
@@ -372,12 +493,35 @@
     </svg>
   </button>
 
+  <button
+    class="header-btn cube-management-btn"
+    title="Manage cubes"
+    onclick={() => showCubeManagement = true}
+    disabled={timerState !== 'idle'}
+  >
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+      {#each Array(9) as _, i}
+        <rect
+          x={2 + (i % 3) * 7}
+          y={2 + Math.floor(i / 3) * 7}
+          width="6"
+          height="6"
+          rx="0.7"
+          stroke-width="1.4"
+        />
+      {/each}
+    </svg>
+  </button>
+
 
   <header class="scramble-header">
     <ScrambleManager newscramble={genSetNewScramble} 
       timerState={timerState} 
       currentEvent={currentEvent} 
       onchangeevent={handleChangeEvent}
+      onchangecube={handleChangeCube}
+      compatibleCubes={compatibleCubes}
+      currentCubeId={currentCubeId}
     />
 
     <ScrambleDisplay scramble={currentScramble} />
@@ -452,12 +596,15 @@
   </main>
 </div>
 
+<!-- Modālie logi -->
+
 {#if selectedSolve}
   <SolveDetails 
     solve={selectedSolve} 
     onclose={handleCloseSolve} 
     ondelete={handleDeleteSolve} 
     onupdate={handleUpdateSolve} 
+    allCubes={allCubes}
   />
 {/if}
 
@@ -477,6 +624,19 @@
     {settings}
     onsave={handleSettingsSave}
     onclose={handleCloseSettings}
+  />
+{/if}
+
+{#if showCubeManagement}
+  <CubeManagementModal
+    {manufacturers}
+    {cubes}
+    oncreatemanufacturer={handleCreateManufacturer}
+    oncreatecube={handleCreateCube}
+    onarchivecube={handleArchiveCube}
+    onarchivemanufacturer={handleArchiveManufacturer}
+    onchanged={refreshManagementData}
+    onclose={() => showCubeManagement = false}
   />
 {/if}
  
@@ -610,10 +770,8 @@
     margin: 1rem 2rem 1rem 3rem;
   }
 
-  .settings-btn {
+  .header-btn {
     position: fixed;
-    top: 1rem;
-    left: 1.5rem;
     z-index: 10;
 
     width: 2.75rem;
@@ -633,16 +791,31 @@
     transition: background-color 0.15s;
   }
 
+  .settings-btn {
+    top: 1rem;
+    left: 1.5rem;
+  }
+
   .settings-btn:hover {
     background-color: rgba(128, 128, 128, 0.15);
   }
 
-  .settings-btn:disabled {
+  .header-btn:disabled {
     opacity: 0.5;
     cursor: not-allowed;
   }
 
   .settings-btn svg {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .cube-management-btn {
+    top: 1rem;
+    right: 1.5rem;
+  }
+
+  .cube-management-btn svg {
     width: 1.5rem;
     height: 1.5rem;
   }

@@ -3,7 +3,9 @@
   import { formatDisplayTime } from '../../core/formatTime.js';
   import { formatDateTime } from '../../core/formatDateTime.js';
   import { getEventName } from '../../core/events.js';
+  import { listCubes } from '../../storage/cubes.js';
   /** @typedef {import('../../storage/solves.js').SavedSolve} SavedSolve */
+  /** @typedef {import('../../storage/cubes.js').NamedCube} Cube */
 
   /** @type {HTMLDialogElement} */
   let dialog;
@@ -16,8 +18,9 @@
 
   /** @type {{ solve: SavedSolve, onclose: () => void, 
                ondelete: (number: number) => Promise<void>, 
-               onupdate: (changes: any) => Promise<void> }} */
-  let { solve, onclose, ondelete, onupdate } = $props();
+               onupdate: (changes: any) => Promise<void>
+               allCubes: Cube[] }} */
+  let { solve, onclose, ondelete, onupdate, allCubes } = $props();
 
   let comment = $state('');
   // Komentāra ievades lauka vērtība tiek iestatīta uz solve.comment, kad komponente tiek attēlota.
@@ -95,6 +98,18 @@
     comment = solve.comment ?? '';
     editingComment = false;
   }
+
+  /**
+   * 
+   * @param {string | null} cubeId
+   */
+  function getFullCubeName(cubeId) {
+    const cube = allCubes.find(cube => cube.id === cubeId);
+    if (!cube) {
+      return 'No cube selected';
+    }
+    return cube?.fullName ?? 'Unknown';
+  }
 </script>
 
 <!-- logs tiek aizvērts, kad lietotājs ar peli spiež ārpus tā -->
@@ -111,6 +126,7 @@
     <p><strong>Time:</strong> {formatDisplayTime(solve)}</p>
     <p><strong>Date:</strong> {formatDateTime(solve.startedAt)}</p>
     <p><strong>Event:</strong> {getEventName(solve.eventType)}</p>
+    <p><strong>Cube:</strong> {getFullCubeName(solve.cubeId)}</p>
     <label for="scramble"><strong>Scramble:</strong></label>
     <p id="scramble">{solve.scramble ?? 'Not available'}</p>
 

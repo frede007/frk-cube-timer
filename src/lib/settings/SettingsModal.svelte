@@ -149,7 +149,27 @@
             class:active={draft.hideTime}
             onclick={() => draft.hideTime = true}
           >
-            Running
+            Hide time
+          </button>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <span>Manual time entry</span>
+
+        <div class="toggle-group">
+          <button
+            class:active={!draft.manualTimerEntry}
+            onclick={() => draft.manualTimerEntry = false}
+          >
+            Off
+          </button>
+
+          <button
+            class:active={draft.manualTimerEntry}
+            onclick={() => draft.manualTimerEntry = true}
+          >
+            On
           </button>
         </div>
       </div>
@@ -171,6 +191,14 @@
             {stat.label}
           </label>
         {/each}
+      </div>
+    </section>
+
+    <section>
+      <h3>Import & Export</h3>
+
+      <div class="export-options">
+
       </div>
     </section>
 

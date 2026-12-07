@@ -81,6 +81,7 @@ export function loadSettings() {
 
     const savedSettings = JSON.parse(stored);
 
+    // apvieno noklusējuma iestatījumus ar saglabātajiem iestatījumiem un validē tos
     return validateSettings({
       ...getDefaultSettings(),
       ...savedSettings

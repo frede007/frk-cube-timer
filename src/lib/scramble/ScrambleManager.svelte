@@ -1,8 +1,9 @@
 <script>
+  import CubeSelector from './CubeSelector.svelte';
   import EventSelector from './EventSelector.svelte';
   /** @typedef {import('../../core/events.js').EventType} EventType*/
 
-  let { timerState, newscramble, currentEvent, onchangeevent } = $props();
+  let { timerState, newscramble, currentEvent, onchangeevent, onchangecube, compatibleCubes, currentCubeId } = $props();
 
   /** @param {(*)} scramble */
   function copyScramble(scramble) {
@@ -32,10 +33,33 @@
     }
   }
 
+  /**
+   * Maina aktīvajā sesijā izvēlēto kubu.
+   * @param {string | null} cubeId
+   * @returns {Promise<void>}
+   */
+  async function handleChangeCube(cubeId) {
+    if (changingEvent) return;
+
+    changingEvent = true;
+    eventError = '';
+
+    try {
+      await onchangecube(cubeId);
+    } catch (error) {
+      console.error('Failed to change event:', error);
+      eventError = 'Failed to change event.';
+    } finally {
+      changingEvent = false;
+    }
+  }
+
 </script>
 
 <div class="scr-manager">
   <EventSelector {currentEvent} onselect={handleChangeEvent} />
+
+  <CubeSelector {compatibleCubes} {currentCubeId} onselect={handleChangeCube} />
 
   {#if eventError}
     <p class="error" role="alert">{eventError}</p>
@@ -58,7 +82,7 @@
     gap: 0.5rem;
 
     width: 100%;
-    max-width: 450px;
+    max-width: 700px;
     min-width: 0;
     box-sizing: border-box;
   }

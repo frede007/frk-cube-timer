@@ -39,23 +39,23 @@ function randomElement(array) {
  * @template T
  * @param {T[]} items
  * @param {number[]} weights
- * @returns {T}
  */
 function weightedRandomElement(items, weights) {
   const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+  // Nejaušs skaitlis intervālā [0, totalWeight)
   const random = Math.random() * totalWeight;
 
   let cumulativeWeight = 0;
 
   for (let i = 0; i < items.length; i++) {
+    // Summē svarus pēc kārtas
     cumulativeWeight += weights[i];
 
+    // Ja nejaušais skaitlis iekrīt šī elementa daļā, atgriež to
     if (random < cumulativeWeight) {
       return items[i];
     }
   }
-
-  return items[items.length - 1];
 }
 
 /**
@@ -111,7 +111,7 @@ export function generateCubeScramble(scrambleType, config) {
   let lastMove = '';
   let length;
 
-  // 4x4 kubam sajaukuma sākumā jābūt 3x3 sajaukumam, in tad īsākam sajaukumam ar platajiem griezieniem.
+  // 4x4 kubam sajaukuma sākumā jābūt 3x3 sajaukumam, un tad īsākam sajaukumam ar platajiem griezieniem.
   if (scrambleType === '444') {
     scramble = generateScramble('333');
     scramble += ' ';

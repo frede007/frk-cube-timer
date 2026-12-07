@@ -4,15 +4,11 @@ import { calcPenalty } from '../../core/solve.js';
 
 /** @typedef {import('../../core/timerMachine.js').TimerState} TimerState */
 
-// TODO: vēlāk no iestatījumiem
-const DEFAULT_HOLD_MS = 550;
-const INSPECTION_ENABLED = false;
-
 /**
- * @param {{ getHoldMs?: () => number, getInspectionState?: () => boolean, onStopped?: (result: { timeMs: number, startedAt: number, inspectionPenalty: Penalty }) => void }} options
+ * @param {{ getHoldMs: () => number, getInspectionState: () => boolean, onStopped?: (result: { timeMs: number, startedAt: number, inspectionPenalty: Penalty }) => void }} options
  * @typedef {import('../../core/solve.js').Penalty} Penalty
  */
-export function createTimer({ getHoldMs = () => DEFAULT_HOLD_MS, getInspectionState = () => INSPECTION_ENABLED, onStopped = () => {} } = {}) {
+export function createTimer({ getHoldMs, getInspectionState, onStopped = () => {} }) {
   /** @type {TimerState} */
   let state = $state('idle');
   let elapsedMs = $state(0);
@@ -146,7 +142,9 @@ export function createTimer({ getHoldMs = () => DEFAULT_HOLD_MS, getInspectionSt
   * @param {KeyboardEvent} event
   */
   function onKeyup(event) {
-    if (state !== 'stopped' && event.code !== 'Space') return; // ļauj apstādināt ar jebkuru taustiņu
+    // ļauj sūtīt "up" notikumu kad taimeris ir "stopped" stāvoklī visiem taustiņiem,
+    // ļaujot veikt pāreju no "stopped" uz "idle" jebkuram taustiņam, ne tikai atstarpei
+    if (state !== 'stopped' && event.code !== 'Space') return; 
     event.preventDefault();
     send('up');
   }

@@ -87,20 +87,25 @@ export async function createCube(cubeProps) {
  */
 export async function listCubes(includeArchived = false) {
   const cubes = await db.table('cubes').toArray();
+  // Ielādē visus ražotājus, ieskaitot arhivētos, lai vecajiem kubiem būtu nosaukums
   const manufacturers = await listManufacturers(true);
 
   return cubes
+    // Izfiltrē arhivētos kubus, ja nav prasīts tos iekļaut
     .filter(cube => includeArchived || !cube.archived)
     .map(cube => {
+      // Atrod kuba ražotāju pēc ID
       const manufacturer = manufacturers.find(
         m => m.id === cube.manufacturerId
       );
 
       return {
         ...cube,
+        // Pilnais nosaukums: ražotājs + kuba nosaukums ("Unknown", ja ražotājs nav atrasts)
         fullName: `${manufacturer?.name ?? 'Unknown'} ${cube.name}`
       };
     })
+    // Kārto alfabēta secībā pēc pilnā nosaukuma, neņemot vērā lielos vai mazos burtus un mīkstinājuma zīmes
     .sort((a, b) =>
       a.fullName.localeCompare(b.fullName, undefined, { sensitivity: 'base' })
     );
@@ -205,6 +210,6 @@ export async function archiveCube(cubeId) {
     }
 
     // Noņem arhivētā kuba atlasi visās sesijās.
-    await db.table('sessions').where('cube').equals(cubeId).modify({ cube: null });
+    await db.table('sessions').where('cubeId').equals(cubeId).modify({ cubeId: null });
   });
 }

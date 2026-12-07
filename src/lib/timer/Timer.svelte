@@ -4,7 +4,8 @@
   import { formatTime, formatInspectionTime } from '../../core/formatTime.js';
 
   /** @typedef {import('../../core/timerMachine.js').TimerState} TimerState*/
-/** @typedef {{ timeMs: number, startedAt: number }} TimerResult */
+  /** @typedef {import('../../core/solve.js').Penalty} Penalty */
+  /** @typedef {{ timeMs: number, startedAt: number, inspectionPenalty: Penalty }} TimerResult */
 
   /**
    * @type {{
