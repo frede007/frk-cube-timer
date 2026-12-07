@@ -1,10 +1,12 @@
 <script>
   import { CUBE_TYPE_OPTIONS, CUBE_TYPES } from '../../core/events.js';
+  import { getEventName } from '../../core/events.js';
 
   /** @typedef {import('../../storage/manufacturers.js').Manufacturer} Manufacturer */
   /** @typedef {import('../../storage/cubes.js').Cube} Cube */
   /** @typedef {import('../../storage/cubes.js').NamedCube} NamedCube */
   /** @typedef {Omit<Cube, 'id' | 'archived'>} CubeProps */
+  /** @typedef {import('../../storage/cubes.js').CubeChanges} CubeChanges */
   /** @typedef {import('../../core/scramble.js').ScrambleType} ScrambleType */
 
   /**
@@ -12,7 +14,9 @@
    *   manufacturers: Manufacturer[],
    *   cubes: NamedCube[],
    *   oncreatemanufacturer: (name: string) => Promise<Manufacturer>,
+   *   onupdatemanufacturer: (manufacturerId: string, name: string) => Promise<void>,
    *   oncreatecube: (cubeProps: CubeProps) => Promise<Cube>,
+   *   onupdatecube: (cubeId: string, changes: CubeChanges) => Promise<void>,
    *   onarchivecube: (cubeId: string) => Promise<void>,
    *   onarchivemanufacturer: (manufacturerId: string) => Promise<void>,
    *   onchanged: () => Promise<void>,
@@ -23,7 +27,9 @@
     manufacturers,
     cubes,
     oncreatemanufacturer,
+    onupdatemanufacturer,
     oncreatecube,
+    onupdatecube,
     onarchivecube,
     onarchivemanufacturer,
     onchanged,
@@ -55,6 +61,59 @@
     cubes.find(cube => cube.id === selectedCubeId)
   );
 
+  // Ražotāja labošanas mainīgie
+  /** @type {string | null}*/
+  let editingManufacturerId = $state(null);
+  let newManufacturerName = $state('');
+
+  /** @param {string} manufacturerId */
+  function startEditingManufacturer(manufacturerId) {
+    editingManufacturerId = manufacturerId;
+    newManufacturerName = manufacturers.find(m => m.id === manufacturerId)?.name || '';
+  }
+
+  function cancelEditingManufacturer() {
+    editingManufacturerId = null;
+    newManufacturerName = '';
+  }
+
+  /**
+   * Saglabā ražotāja jauno nosaukumu.
+   * @param {string} manufacturerId
+   * @param {string} newName
+   * @returns {Promise<void>}
+   */
+  async function handleUpdateManufacturer(manufacturerId, newName) {
+    if (busy || refreshFailed) return;
+
+    const trimmedName = newName.trim();
+    error = '';
+
+    if (!trimmedName) {
+      error = 'Name cannot be empty.';
+      return;
+    }
+
+    // Nosaukums nav mainīts, tāpēc saglabāšana nav vajadzīga
+    if (manufacturers.find(m => m.id === manufacturerId)?.name === trimmedName) {
+      cancelEditingManufacturer();
+      return;
+    }
+
+    busy = true;
+
+    try {
+      await onupdatemanufacturer(manufacturerId, trimmedName);
+      cancelEditingManufacturer();
+
+      await refreshAfterChange();
+    } catch (err) {
+      error = err instanceof Error ? err.message : 'Failed to update manufacturer.';
+    } finally {
+      busy = false;
+    }
+  }
+
 
   /**
    * Maina kubu veidu filtru.
@@ -63,6 +122,7 @@
   function changeTypeFilter(value) {
     typeFilter = value;
 
+    // Ja izvēlētais kubs neatbilst jaunajai disciplīnas vērtībai, atceļ izvēli
     if (value !== '' && selectedCube && selectedCube.cubeType !== value) {
       selectedCubeId = '';
     }
@@ -95,6 +155,7 @@
   function openManufacturerForm() {
     name = '';
     error = '';
+    cancelEditingManufacturer();
     view = 'manufacturer';
   }
 
@@ -129,60 +190,91 @@
   }
 
   /**
-   * Saglabā jaunu ražotāju vai kubu.
+   * Saglabā vai atjauno ražotāju vai kubu.
    * @returns {Promise<void>}
    */
   async function saveForm() {
     if (busy || refreshFailed || view === 'overview') return;
-
+ 
     const trimmedName = name.trim();
     error = '';
-
+ 
     if (!trimmedName) {
       error = 'Name cannot be empty.';
       return;
     }
 
-    if (view === 'cube') {
+    if (trimmedName.length > 30) {
+      error = 'Entered name cannot be longer than 30 letters.';
+      return;
+    }
+ 
+    if (view === 'cube' || view === 'editCube') {
       if (!manufacturerId) {
         error = 'Select a manufacturer.';
         return;
       }
-
+ 
       if (cubeType === '') {
         error = 'Select a cube type.';
         return;
       }
     }
-
+ 
     busy = true;
-
+ 
     try {
       if (view === 'manufacturer') {
         const manufacturer = await oncreatemanufacturer(trimmedName);
-
+ 
         preferredManufacturerId = manufacturer.id;
       }
-
+ 
       if (view === 'cube') {
-        // Atkārtoti pārbauda kuba veidu tipa
         if (cubeType === '') {
           throw new Error('Select a cube type.');
         }
-
+ 
         const cube = await oncreatecube({
           manufacturerId,
           name: trimmedName,
           cubeType,
           releaseDate: releaseDate || null
         });
-
+ 
         selectedCubeId = cube.id;
         typeFilter = cube.cubeType;
       }
-
-      returnToOverview();
-
+ 
+      if (view === 'editCube') {
+        if (!selectedCube) {
+          throw new Error('The cube no longer exists.');
+        }
+ 
+        const newReleaseDate = releaseDate || null;
+ 
+        // Saglabā tikai tad, ja kāds lauks ir mainīts
+        const changed =
+          selectedCube.manufacturerId !== manufacturerId ||
+          selectedCube.name !== trimmedName ||
+          (selectedCube.releaseDate ?? null) !== newReleaseDate;
+ 
+        if (changed) {
+          await onupdatecube(selectedCube.id, {
+            manufacturerId,
+            name: trimmedName,
+            releaseDate: newReleaseDate
+          });
+        }
+      }
+ 
+      if (view === 'manufacturer') {
+        // Ražotāju saraksts paliek atvērts, lai jaunais ieraksts būtu redzams
+        name = '';
+      } else {
+        returnToOverview();
+      }
+ 
       await refreshAfterChange();
     } catch (err) {
       error = err instanceof Error ? err.message : 'Failed to save data.';
@@ -190,6 +282,8 @@
       busy = false;
     }
   }
+ 
+
 
   /**
    * Apstrādā modālā loga aizvēršanas pieprasījumu.
@@ -201,6 +295,13 @@
       return;
     }
 
+    // Pirmais Esc atceļ ražotāja nosaukuma labošanu
+    if (editingManufacturerId !== null) {
+      event.preventDefault();
+      cancelEditingManufacturer();
+      return;
+    }
+
     if (view !== 'overview') {
       event.preventDefault();
       returnToOverview();
@@ -208,7 +309,7 @@
   }
 
   /**
-   * 
+   * Atver kuba rediģēšanas veidni.
    */
   function openEditCubeForm() {
     if (!selectedCube) return;
@@ -295,7 +396,9 @@
         {#if view === 'overview'}
           Cube management
         {:else if view === 'manufacturer'}
-          Add manufacturer
+          Manufacturer management
+        {:else if view === 'editCube'}
+          Edit cube
         {:else}
           Add cube
         {/if}
@@ -306,9 +409,8 @@
         class="close-button"
         disabled={busy}
         onclick={() => dialog.close()}
-        aria-label="Close"
       >
-        ×
+        x
       </button>
     </header>
 
@@ -344,12 +446,32 @@
       </div>
 
       {#if selectedCube}
-        <button
-          onclick={() => handleArchiveCube(selectedCube.id)}
-          disabled={busy || refreshFailed}
-        >
-          Archive cube
-        </button>
+        <div class="cube-actions">
+          <button
+            class="btn edit-btn"
+            type="button"
+            onclick={openEditCubeForm}
+            disabled={busy || refreshFailed}
+          >
+            Edit cube
+          </button>
+ 
+          <button
+            class="btn edit-btn"
+            type="button"
+            onclick={() => handleArchiveCube(selectedCube.id)}
+            disabled={busy || refreshFailed}
+          >
+            Archive cube
+          </button>
+        </div>
+        <p><strong>Manufacturer:</strong> {manufacturers.find(m => m.id === selectedCube.manufacturerId)?.name} </p>
+        <p><strong>Model:</strong> {selectedCube.name} </p>
+        <p><strong>Type:</strong> {getEventName(selectedCube.cubeType)} </p>
+        {#if selectedCube.releaseDate}
+          <p><strong>Release date:</strong> {selectedCube.releaseDate} </p>
+        {/if}
+
       {:else if filteredCubes.length === 0}
         <p class="placeholder">No cubes available.</p>
       {:else}
@@ -361,7 +483,7 @@
           onclick={openManufacturerForm}
           disabled={busy || refreshFailed}
         >
-          + Manufacturer
+          Manufacturer
         </button>
 
         <button
@@ -376,15 +498,17 @@
         <p class="hint">Add a manufacturer before adding a cube.</p>
       {/if}
 
-    {:else}
-      <form onsubmit={(event) => {
-          event.preventDefault();
-          saveForm();
-        }}>
-        <div class="fields">
-          {#if view === 'manufacturer'}
-            <label for="manufacturer-name">Manufacturer name</label>
+    {:else if view === 'manufacturer'}
+      <!-- Ražotāju pārvaldība -->
+      <div class="manufacturer-manager">
+        <!-- Ražotāja izveides veidne -->
+        <form onsubmit={(event) => {
+            event.preventDefault();
+            saveForm();
+          }}>
+          <label for="manufacturer-name">Create a new manufacturer</label>
 
+          <div class="input-group">
             <input
               id="manufacturer-name"
               type="text"
@@ -392,61 +516,149 @@
               required
               onkeydown={(event) => event.stopPropagation()}
               onkeyup={(event) => event.stopPropagation()}
+              placeholder="Manufacturer name"
             />
 
-          {:else}
-            <label for="manufacturer">Manufacturer</label>
+            <button class="btn create-btn" type="submit" disabled={busy || refreshFailed || name.trim() === ''}>
+              {busy ? 'Saving...' : 'Create'}
+            </button>
+          </div>
+        </form>
 
-            <select id="manufacturer" bind:value={manufacturerId} required>
-              <option value="" disabled>Select a manufacturer</option>
+        <!-- Ražotāju ieraksti -->
+        {#each manufacturers as manufacturer (manufacturer.id)}
+          <div class="manufacturer-item">
+            {#if editingManufacturerId === manufacturer.id}
+              <form
+                class="edit-form"
+                onsubmit={(event) => {
+                  event.preventDefault();
+                  handleUpdateManufacturer(manufacturer.id, newManufacturerName);
+                }}
+              >
+                <input
+                  type="text"
+                  bind:value={newManufacturerName}
+                  onkeydown={(event) => event.stopPropagation()}
+                  onkeyup={(event) => event.stopPropagation()}
+                />
 
-              {#each manufacturers as manufacturer (manufacturer.id)}
-                <option value={manufacturer.id}>{manufacturer.name}</option>
-              {/each}
-            </select>
+                <button
+                  class="btn save-btn"
+                  type="submit"
+                  disabled={busy || refreshFailed || !newManufacturerName.trim()}
+                >
+                  Save
+                </button>
 
-            <label for="cube-name">Cube name</label>
+                <button
+                  class="btn cancel-btn"
+                  type="button"
+                  onclick={cancelEditingManufacturer}
+                  disabled={busy}
+                >
+                  Cancel
+                </button>
+              </form>
+            {:else}
+              <span class="manufacturer-name">{manufacturer.name}</span>
 
-            <input
-              id="cube-name"
-              type="text"
-              bind:value={name}
-              required
-              onkeydown={(event) => event.stopPropagation()}
-              onkeyup={(event) => event.stopPropagation()}
-            />
+              <button
+                class="btn edit-btn"
+                type="button"
+                onclick={() => startEditingManufacturer(manufacturer.id)}
+                disabled={busy || refreshFailed}
+              >
+                Edit
+              </button>
 
-            <label for="cube-type">Cube type</label>
-
-            <select id="cube-type" bind:value={cubeType} required>
-              <option value="" disabled>Select a cube type</option>
-
-              {#each CUBE_TYPE_OPTIONS as option}
-                <option value={option.value}>{option.label}</option>
-              {/each}
-            </select>
-
-            <label for="release-date">Release date (optional)</label>
-
-            <input
-              id="release-date"
-              type="date"
-              bind:value={releaseDate}
-              onkeydown={(event) => event.stopPropagation()}
-              onkeyup={(event) => event.stopPropagation()}
-            />
-          {/if}
-        </div>
+              <button
+                class="btn delete-btn"
+                type="button"
+                onclick={() => handleArchiveManufacturer(manufacturer.id)}
+                disabled={busy || refreshFailed}
+              >
+                Archive
+              </button>
+            {/if}
+          </div>
+        {/each}
 
         <div class="actions">
           <button
             type="button"
+            class="btn close-btn"
+            onclick={returnToOverview}
+            disabled={busy}
+          >
+            Back
+          </button>
+        </div>
+      </div>
+
+    {:else}
+      <!-- Kubu pievienošanas un rediģēšanas veidne -->
+      <form onsubmit={(event) => {
+          event.preventDefault();
+          saveForm();
+        }}>
+        <div class="fields">
+          <label for="manufacturer">Manufacturer</label>
+ 
+          <select id="manufacturer" bind:value={manufacturerId} required>
+            <option value="" disabled>Select a manufacturer</option>
+ 
+            {#each manufacturers as manufacturer (manufacturer.id)}
+              <option value={manufacturer.id}>{manufacturer.name}</option>
+            {/each}
+          </select>
+ 
+          <label for="cube-name">Cube name</label>
+ 
+          <input
+            id="cube-name"
+            type="text"
+            bind:value={name}
+            required
+            onkeydown={(event) => event.stopPropagation()}
+            onkeyup={(event) => event.stopPropagation()}
+          />
+ 
+          <label for="cube-type">Cube type</label>
+ 
+          <select id="cube-type" bind:value={cubeType} required disabled={view === 'editCube'}>
+            <option value="" disabled>Select a cube type</option>
+ 
+            {#each CUBE_TYPE_OPTIONS as option}
+              <option value={option.value}>{option.label}</option>
+            {/each}
+          </select>
+ 
+          {#if view === 'editCube'}
+            <p class="hint">The cube type cannot be changed.</p>
+          {/if}
+ 
+          <label for="release-date">Release date (optional)</label>
+ 
+          <input
+            id="release-date"
+            type="date"
+            bind:value={releaseDate}
+            onkeydown={(event) => event.stopPropagation()}
+            onkeyup={(event) => event.stopPropagation()}
+          />
+        </div>
+ 
+        <div class="actions">
+          <button
+            type="button"
+            class="btn close-btn"
             onclick={returnToOverview}
             disabled={busy}
           >
             Cancel
           </button>
-
+ 
           <button type="submit" disabled={busy || refreshFailed || name.trim() === ''}>
             {busy ? 'Saving...' : 'Save'}
           </button>
@@ -544,4 +756,113 @@
     color: #dc2626;
     font-size: 0.9rem;
   }
+
+  h2 {
+    margin: 0;
+  }
+
+  form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .manufacturer-manager {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  /* Ražotāja izveides rinda, ražotāja ieraksts un labošanas rinda izmanto vienādas kolonnas */
+  .input-group,
+  .manufacturer-item,
+  .edit-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 4.5rem 4.5rem;
+    gap: 0.5rem;
+    align-items: stretch;
+  }
+
+  input {
+    padding: 0.5rem;
+    font: inherit;
+  }
+
+  .input-group input {
+    grid-column: 1;
+    min-width: 0;
+  }
+
+  .btn {
+    background: #585858;
+    border: 1px solid #ccc;
+    padding: 0.25rem 1rem;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    cursor: pointer;
+    width: 20%;
+  }
+
+  .create-btn {
+    background-color: #1e1e1e;
+    color: white;
+    grid-column: 2 / 4;
+    width: 100%;
+  }
+
+  .create-btn:hover {
+    background-color: #4caf50;
+    border-color: #4caf50;
+  }
+
+  .input-group .create-btn {
+    flex: 1;
+    width: auto;
+    font-size: 1.0rem;
+  }
+
+  .delete-btn {
+    background-color: #1e1e1e;
+    color: white;
+  }
+
+  .delete-btn:hover {
+    background-color: #ff4d4d;
+    border-color: #ff4d4d;
+  }
+
+  .close-btn {
+    align-self: center;
+  }
+
+  .close-btn:hover {
+    background-color: #8f8f8f;
+    border-color: none;
+  }
+
+  .edit-form {
+    grid-column: 1 / -1;
+  }
+
+  .manufacturer-name {
+    align-self: center;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .edit-form input {
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .manufacturer-item .btn {
+    width: 100%;
+    padding: 0.5rem 0.25rem;
+  }
+
+  .edit-btn {
+    width:35%;
+  }
+
 </style>

@@ -427,12 +427,30 @@
   }
 
   /**
+   * Saglabā ražotāja jauno nosaukumu.
+   * @param {string} manufacturerId
+   * @param {string} newName
+   */
+  async function handleUpdateManufacturer(manufacturerId, newName) {
+    await updateManufacturer(manufacturerId, newName);
+  }
+
+  /**
    * Pievieno jaunu kubu.
    * @param {Omit<Cube, 'id' | 'archived'>} cubeProps
    * @returns {Promise<Cube>}
    */
   async function handleCreateCube(cubeProps) {
     return await createCube(cubeProps);
+  }
+
+  /**
+   * Atjaunina kuba datus.
+   * @param {string} cubeId
+   * @param {Partial<Cube>} changes
+   */
+  async function handleUpdateCube(cubeId, changes) {
+    await updateCube(cubeId, changes);
   }
 
   /**
@@ -632,7 +650,9 @@
     {manufacturers}
     {cubes}
     oncreatemanufacturer={handleCreateManufacturer}
+    onupdatemanufacturer={handleUpdateManufacturer}
     oncreatecube={handleCreateCube}
+    onupdatecube={handleUpdateCube}
     onarchivecube={handleArchiveCube}
     onarchivemanufacturer={handleArchiveManufacturer}
     onchanged={refreshManagementData}

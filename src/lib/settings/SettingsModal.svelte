@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import { STAT_DEFINITIONS } from '../../core/stats';
   import { DEFAULT_SETTINGS } from '../../core/settings.js';
+  import { exportBackup, importBackup } from '../../storage/backup.js';
 
   /** @typedef {import('../../core/settings.js').Settings} Settings */
 
@@ -66,6 +67,32 @@
     error = '';
   }
 
+  /** @type {HTMLInputElement} */
+  let importInput;
+
+  /**
+   * Apstrādā importējamā faila izvēli.
+   * @param {*} event
+   */
+  async function handleImportChange(event) {
+    error = '';
+    
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+
+    if (!file) return;
+
+    try {
+      await importBackup(file);
+
+      location.reload(); 
+    } catch (err) {
+      console.error('Failed to import backup:', err);
+      error = 'Failed to import backup.';
+    } finally {
+      input.value = ''; // lai to pašu failu varētu izvēlēties atkārtoti
+    }
+  }
 </script>
 
 <dialog bind:this={dialog} onclose={onclose}
@@ -197,8 +224,23 @@
     <section>
       <h3>Import & Export</h3>
 
-      <div class="export-options">
 
+      <div class="export-options">
+        <button class="btn" type="button" onclick={exportBackup}>
+          Export backup
+        </button>
+
+        <button class="btn" type="button" onclick={() => importInput.click()}>
+          Import backup
+        </button>
+
+        <input
+          type="file"
+          accept=".json,application/json"
+          onchange={handleImportChange}
+          bind:this={importInput}
+          hidden
+        />
       </div>
     </section>
 
@@ -331,5 +373,22 @@
     border-radius: 4px;
     cursor: pointer;
     width: 27%;
+  }
+
+  .export-options {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+  }
+
+  .export-options button {
+    background: #585858;
+    border: 1px solid #ccc;
+    padding: 0.25rem 1rem;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    cursor: pointer;
+    width: 30%;
   }
 </style>

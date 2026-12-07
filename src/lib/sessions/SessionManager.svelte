@@ -183,6 +183,9 @@
           </button>
         {/if}
       </div>
+      {#if updateError}
+        <p role="alert">{updateError}</p>
+      {/if}
       {#if deleteError}
         <p role="alert">{deleteError}</p>
       {/if}
